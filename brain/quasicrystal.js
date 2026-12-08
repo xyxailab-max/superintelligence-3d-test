@@ -1,8 +1,8 @@
-/* QUASICRYSTALLINE INTELLIGENCE — TEST look for the homepage brain (only with ?look=quasicrystal).
-   Covers the brain's glass surface with a real Ammann–Beenker quasicrystal tiling (8-fold symmetry, squares + rhombuses),
-   made by the cut-and-project method from a 4D cubic lattice, drawn once into a texture and wrapped onto the brain.
-   Dark metallic surface, luminous tile lines in blue / turquoise / emerald / champagne gold / violet, soft energy pulses.
-   Nothing changes without the URL parameter. */
+/* QUASICRYSTALLINE BACKGROUND — TEST look for the homepage (only with ?look=quasicrystal).
+   The brain stays exactly as it is; behind it the page background becomes a real Ammann–Beenker quasicrystal tiling
+   (8-fold symmetry, squares + rhombuses), made by the cut-and-project method from a 4D cubic lattice and drawn once.
+   Luminous lines in electric blue / turquoise / emerald / champagne gold / violet that blend area by area, dark metal tiles,
+   darker in the middle so the brain stays the star. No 3D work: one still picture with a slow drift. */
 (function () {
   "use strict";
 
@@ -55,116 +55,66 @@
     return { verts: verts, edges: edges, tiles: tiles };
   }
 
-  /* ---------- 2. Draw it into one texture: R = lines + nodes, G = tile type + random, B = pulse phase per edge ---------- */
-  function drawTexture(THREE, small) {
-    var R = 22, SZ = small ? 1024 : 2048, T = buildTiling(R), sc = SZ / (2 * R);
-    var cv = document.createElement("canvas"); cv.width = cv.height = SZ;
-    var g = cv.getContext("2d");
-    var P = function (x, y) { return [(x + R) * sc, (R - y) * sc]; };
-    g.fillStyle = "#000"; g.fillRect(0, 0, SZ, SZ);
-    var rnd = (function () { var s = 20111; return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
-    // tile faces (green): squares 150..255, rhombuses 20..120
-    T.tiles.forEach(function (t) {
-      var p0 = P(t.x, t.y), p1 = P(t.x + t.a[0], t.y + t.a[1]), p2 = P(t.x + t.a[0] + t.b[0], t.y + t.a[1] + t.b[1]), p3 = P(t.x + t.b[0], t.y + t.b[1]);
-      var v = t.sq ? 150 + Math.floor(rnd() * 105) : 20 + Math.floor(rnd() * 100);
-      g.fillStyle = "rgb(0," + v + ",0)";
-      g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.lineTo(p3[0], p3[1]); g.closePath(); g.fill();
-    });
-    g.globalCompositeOperation = "lighter";
-    g.lineCap = "round";
-    // pulse phase per edge (blue), a little wider than the line
-    var E = T.edges, i, lw = Math.max(1.4, SZ / 1100);
-    g.lineWidth = lw * 3.2;
-    for (i = 0; i < E.length; i += 4) {
-      var a = P(E[i], E[i + 1]), b = P(E[i + 2], E[i + 3]);
-      g.strokeStyle = "rgb(0,0," + Math.floor(rnd() * 255) + ")";
-      g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
-    }
-    // crisp lines (red)
-    g.strokeStyle = "rgb(255,0,0)"; g.lineWidth = lw; g.beginPath();
-    for (i = 0; i < E.length; i += 4) { var c = P(E[i], E[i + 1]), d = P(E[i + 2], E[i + 3]); g.moveTo(c[0], c[1]); g.lineTo(d[0], d[1]); }
-    g.stroke();
-    // nodes where lines meet (red)
-    g.fillStyle = "rgb(255,0,0)";
-    for (i = 0; i < T.verts.length; i += 2) { var v2 = P(T.verts[i], T.verts[i + 1]); g.beginPath(); g.arc(v2[0], v2[1], lw * 1.25, 0, 6.2832); g.fill(); }
-    var tex = new THREE.CanvasTexture(cv);
-    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true;
-    tex.anisotropy = 4;
-    return tex;
+  /* ---------- 2. Draw it behind the brain ---------- */
+  var PAL = [[41, 117, 255], [46, 219, 214], [41, 209, 128], [245, 209, 140], [148, 97, 255]];   // blue, turquoise, emerald, champagne gold, violet
+  function pal(h) {
+    h = ((h % 1) + 1) % 1 * 5; var i = Math.floor(h), f = h - i; f = f * f * (3 - 2 * f);
+    var a = PAL[i], b = PAL[(i + 1) % 5];
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
   }
-
-  /* ---------- 3. The quasicrystal surface material ---------- */
-  window.USI_QUASI = function (glass, THREE, small) {
-    if (!glass || !glass.material || !glass.material.uniforms) return;
-    var old = glass.material.uniforms, tex = drawTexture(THREE, small);
-    var uni = {
-      uTime: old.uTime, uCortex: old.uCortex, uAssemble: old.uAssemble, uTouchC: old.uTouchC, uTouchAge: old.uTouchAge,
-      uQ: { value: tex }, uSpan: { value: 1 / 5.0 }
+  window.USI_QUASI_BG = function () {
+    if (document.getElementById("quasiBg")) return;
+    var DPR = Math.min(window.devicePixelRatio || 1, 2), M = 1.08;   // drawn 8% bigger so the slow drift never shows an edge
+    var W = Math.ceil(Math.max(screen.width || 0, window.innerWidth) * M), H = Math.ceil(Math.max(screen.height || 0, window.innerHeight) * M);
+    var SIDE = Math.max(W, H);   // square, so turning the iPad still covers the screen
+    var L = 30, R = SIDE / 2 / L + 2, T = buildTiling(R);
+    var cv = document.createElement("canvas"); cv.id = "quasiBg"; cv.setAttribute("aria-hidden", "true");
+    cv.width = Math.round(SIDE * DPR); cv.height = Math.round(SIDE * DPR);
+    var g = cv.getContext("2d"), sc = L * DPR, C = SIDE * DPR / 2;
+    var X = function (x) { return C + x * sc; }, Y = function (y) { return C - y * sc; };
+    var colAt = function (x, y) {   // soft regions of colour across the screen
+      return pal(0.022 * x + 0.014 * y + 0.10 * Math.sin(x * 0.07 + y * 0.05) + 0.08 * Math.sin(y * 0.09 - x * 0.03) + 0.1);
     };
-    var mat = new THREE.ShaderMaterial({
-      uniforms: uni, transparent: true, depthWrite: false,
-      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,   // premultiplied: dark metal covers, lines glow
-      vertexShader: [
-        "uniform float uTime, uTouchAge; uniform vec3 uTouchC; attribute float aPart;",
-        "varying vec3 vN, vW, vL, vNL; varying float vRip, vPart, vOut;",
-        "void main(){",
-        "  vec3 p = position;",
-        "  float td = distance(p, uTouchC), front = uTouchAge * 1.4;",
-        "  float rip = sin((td - front) * 26.0) * exp(-abs(td - front) * 5.0) * exp(-uTouchAge * 0.8) * smoothstep(0.0, 0.15, uTouchAge + 0.01);",
-        "  p += normal * rip * 0.018;",
-        "  vRip = abs(rip); vL = position; vNL = normal; vPart = aPart;",
-        "  vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal);",
-        "  float sc = length(mat3(modelMatrix)[0]); vOut = smoothstep(2.6, 3.6, distance(cameraPosition, (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz) / max(sc, 0.0001));",
-        "  gl_Position = projectionMatrix * viewMatrix * w;",
-        "}"].join("\n"),
-      fragmentShader: [
-        "uniform float uTime, uCortex, uAssemble, uSpan; uniform sampler2D uQ;",
-        "varying vec3 vN, vW, vL, vNL; varying float vRip, vPart, vOut;",
-        "const vec3 BLUE = vec3(0.16, 0.46, 1.0), TURQ = vec3(0.18, 0.86, 0.84), EMER = vec3(0.16, 0.82, 0.50), GOLD = vec3(0.96, 0.82, 0.55), VIOL = vec3(0.58, 0.38, 1.0);",
-        "vec3 pal(float h){ h = fract(h) * 5.0; float i = floor(h), f = smoothstep(0.0, 1.0, fract(h));",
-        "  vec3 a = i < 1.0 ? BLUE : (i < 2.0 ? TURQ : (i < 3.0 ? EMER : (i < 4.0 ? GOLD : VIOL)));",
-        "  vec3 b = i < 1.0 ? TURQ : (i < 2.0 ? EMER : (i < 3.0 ? GOLD : (i < 4.0 ? VIOL : BLUE)));",
-        "  return mix(a, b, f); }",
-        "void main(){",
-        // triplanar: the flat tiling is projected from three sides and blended sharply, so it follows the folds
-        "  vec3 nl = normalize(vNL), w = pow(abs(nl), vec3(8.0)); w /= (w.x + w.y + w.z);",
-        "  vec2 ux = vL.zy * uSpan + 0.5, uy = vL.xz * uSpan + 0.5, uz = vL.xy * uSpan + 0.5;",
-        "  vec4 t = texture2D(uQ, ux) * w.x + texture2D(uQ, uy) * w.y + texture2D(uQ, uz) * w.z;",
-        "  float glow = texture2D(uQ, ux, 2.5).r * w.x + texture2D(uQ, uy, 2.5).r * w.y + texture2D(uQ, uz, 2.5).r * w.z;",
-        "  float line = t.r, sq = step(0.55, t.g), tr = fract(t.g * 3.7), ph = t.b;",
-        // region colour: slow, soft transitions across the brain
-        "  float h = 0.16 * vL.y + 0.10 * sin(vL.x * 1.3 + vL.z * 0.9) + 0.08 * sin(vL.z * 1.7 - vL.y * 0.8) + uTime * 0.01;",
-        "  vec3 col = pal(h);",
-        "  col = mix(col, EMER, vPart > 0.5 && vPart < 1.5 ? 0.6 : 0.0);",   // cerebellum leans emerald
-        "  col = mix(col, GOLD, vPart > 1.5 ? 0.75 : 0.0);",                  // brainstem champagne gold
-        "  col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 0.85);",  // a touch less saturated: premium, not rainbow
-        // dark metal
-        "  vec3 V = normalize(cameraPosition - vW), N = normalize(vN); N *= sign(dot(N, V) + 1e-4);",
-        "  float ndv = max(dot(N, V), 0.0);",
-        "  vec3 L1 = normalize(vec3(0.45, 0.85, 0.55)), L2 = normalize(vec3(-0.6, 0.3, 0.75));",
-        "  float dif = 0.3 + 0.7 * max(dot(N, L1), 0.0);",
-        "  float sp = pow(max(dot(N, normalize(L1 + V)), 0.0), 64.0) + 0.4 * pow(max(dot(N, normalize(L2 + V)), 0.0), 24.0);",
-        "  vec3 metal = vec3(0.050, 0.056, 0.072) * dif * mix(0.85, 1.15, sq) * (0.92 + 0.16 * tr);",
-        "  metal += vec3(0.95, 0.88, 0.74) * sp * 0.22 + col * pow(1.0 - ndv, 3.0) * 0.22;",
-        // energy pulses hopping edge to edge along the geometry
-        "  float j = ph * 1.4;",
-        "  float w1 = pow(0.5 + 0.5 * sin(dot(vL, vec3(0.35, 0.9, 0.25)) * 2.4 - uTime * 1.05 + j), 26.0);",
-        "  float w2 = pow(0.5 + 0.5 * sin(dot(vL, vec3(-0.8, 0.2, 0.55)) * 1.8 + uTime * 0.7 + j * 1.3), 30.0);",
-        "  float spark = smoothstep(0.985, 1.0, fract(ph * 7.0 + uTime * 0.09));",   // now and then a single edge flashes
-        "  float pulse = w1 + 0.7 * w2 + spark * 0.8;",
-        "  vec3 pcol = mix(col, GOLD, 0.35) * 1.4;",
-        "  vec3 glowC = col * (line * (0.55 + 0.25 * sin(uTime * 0.8 + tr * 6.28)) + glow * 0.32) + pcol * (line * pulse * 1.5 + glow * pulse * 0.6);",
-        "  glowC += GOLD * line * vRip * 1.5;",
-        "  float inner = mix(0.35, 1.0, vOut);",   // flying inside: the shell gets lighter so the inside stays clear
-        "  float aBase = mix(0.55, 0.92, pow(1.0 - ndv, 1.5)) * inner;",
-        "  float fade = uCortex * clamp(uAssemble, 0.0, 1.0);",
-        "  gl_FragColor = vec4((metal * aBase + glowC * inner) * fade, aBase * fade);",
-        "}"].join("\n")
+    var rgba = function (c, a, k) { k = k || 1; return "rgba(" + Math.round(c[0] * k) + "," + Math.round(c[1] * k) + "," + Math.round(c[2] * k) + "," + a + ")"; };
+    g.fillStyle = "#030409"; g.fillRect(0, 0, cv.width, cv.height);
+    // dark metal tiles: squares a little lighter than rhombuses, each with a faint tint of its area's colour
+    var s = 777; var rnd = function () { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    T.tiles.forEach(function (t) {
+      var mx = t.x + (t.a[0] + t.b[0]) / 2, my = t.y + (t.a[1] + t.b[1]) / 2, c = colAt(mx, my);
+      var k = (t.sq ? 0.11 : 0.06) + rnd() * 0.04;
+      g.fillStyle = "rgb(" + Math.round(10 + c[0] * k) + "," + Math.round(11 + c[1] * k) + "," + Math.round(16 + c[2] * k) + ")";
+      g.beginPath(); g.moveTo(X(t.x), Y(t.y)); g.lineTo(X(t.x + t.a[0]), Y(t.y + t.a[1]));
+      g.lineTo(X(t.x + t.a[0] + t.b[0]), Y(t.y + t.a[1] + t.b[1])); g.lineTo(X(t.x + t.b[0]), Y(t.y + t.b[1])); g.closePath(); g.fill();
     });
-    var oldMat = glass.material;
-    glass.material = mat;
-    oldMat.dispose();
-    window.__quasi = { material: mat, texture: tex };
+    // glowing lines: a wide soft pass, then a thin bright pass; some edges carry a brighter "energy" glint
+    g.globalCompositeOperation = "lighter"; g.lineCap = "round";
+    var E = T.edges, i, pass;
+    for (pass = 0; pass < 2; pass++) {
+      g.lineWidth = (pass ? 1.1 : 5) * DPR;
+      for (i = 0; i < E.length; i += 4) {
+        var c = colAt((E[i] + E[i + 2]) / 2, (E[i + 1] + E[i + 3]) / 2), hot = rnd() < 0.06;
+        g.strokeStyle = pass ? rgba(c, hot ? 0.95 : 0.55, hot ? 1.15 : 1) : rgba(c, hot ? 0.22 : 0.07);
+        g.beginPath(); g.moveTo(X(E[i]), Y(E[i + 1])); g.lineTo(X(E[i + 2]), Y(E[i + 3])); g.stroke();
+      }
+    }
+    // small nodes where lines meet
+    for (i = 0; i < T.verts.length; i += 2) {
+      var vc = colAt(T.verts[i], T.verts[i + 1]);
+      g.fillStyle = rgba(vc, 0.6); g.beginPath(); g.arc(X(T.verts[i]), Y(T.verts[i + 1]), 1.5 * DPR, 0, 6.2832); g.fill();
+    }
+    // darker in the middle (so the brain stands out) and at the far edges
+    g.globalCompositeOperation = "source-over";
+    var gr = g.createRadialGradient(C, C, 0, C, C, C);
+    gr.addColorStop(0, "rgba(2,3,8,0.82)"); gr.addColorStop(0.32, "rgba(2,3,8,0.55)"); gr.addColorStop(0.65, "rgba(2,3,8,0.12)"); gr.addColorStop(1, "rgba(2,3,8,0.5)");
+    g.fillStyle = gr; g.fillRect(0, 0, cv.width, cv.height);
+    // place it behind the 3D canvas, centred, with a very slow drift
+    var st = document.createElement("style");
+    st.textContent = "#quasiBg{position:fixed;left:50%;top:50%;width:" + SIDE + "px;height:" + SIDE + "px;margin:-" + (SIDE / 2) + "px 0 0 -" + (SIDE / 2) + "px;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.6s ease;animation:quasiDrift 60s ease-in-out infinite alternate}" +
+      "@keyframes quasiDrift{from{transform:scale(1) rotate(0deg)}to{transform:scale(1.05) rotate(3deg)}}" +
+      "body{background:transparent!important}" +
+      "@media (prefers-reduced-motion:reduce){#quasiBg{animation:none}}";
+    document.head.appendChild(st);
+    document.body.insertBefore(cv, document.body.firstChild);
+    requestAnimationFrame(function () { cv.style.opacity = "1"; });
   };
 })();

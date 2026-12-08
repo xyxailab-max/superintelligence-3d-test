@@ -496,6 +496,12 @@
   try { document.getElementById("prTag").textContent = "TEST · " + (IS_PHONE ? "phone" : "tablet/computer") + " · sharpness " + PR + "x (screen " + (window.devicePixelRatio || 1) + "x)"; } catch (e) {}
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setClearColor(0x000000, 0);
+  // TEST look: Quasicrystalline background (Ammann–Beenker tiling) behind the original brain — only with ?look=quasicrystal
+  if (/[?&]look=quasicrystal\b/.test(location.search)) {
+    const qs = document.createElement("script"); qs.src = "brain/quasicrystal.js?v=2";
+    qs.onload = function () { try { window.USI_QUASI_BG(); } catch (e) { console.warn("Quasicrystal background not applied:", e); } };
+    document.head.appendChild(qs);
+  }
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.01, 400);
@@ -1215,12 +1221,6 @@
       if (matrix) { addL(brain, "cortex", matrix); matrix.visible = on; }
       surfaceSamples.length = 0; samples.forEach(function (v) { surfaceSamples.push(v); });
       window.__combo = { shell: pts, glass: glass, count: n };
-      // TEST look: Quasicrystalline Intelligence (Ammann–Beenker tiling) — only with ?look=quasicrystal, nothing else changes
-      if (/[?&]look=quasicrystal\b/.test(location.search)) {
-        const qs = document.createElement("script"); qs.src = "brain/quasicrystal.js?v=1";
-        qs.onload = function () { try { window.USI_QUASI(glass, THREE, isSmall); } catch (e) { console.warn("Quasicrystal look not applied:", e); } };
-        document.head.appendChild(qs);
-      }
     }
   })();
 
