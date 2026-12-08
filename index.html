@@ -1215,6 +1215,12 @@
       if (matrix) { addL(brain, "cortex", matrix); matrix.visible = on; }
       surfaceSamples.length = 0; samples.forEach(function (v) { surfaceSamples.push(v); });
       window.__combo = { shell: pts, glass: glass, count: n };
+      // TEST look: Quasicrystalline Intelligence (Ammann–Beenker tiling) — only with ?look=quasicrystal, nothing else changes
+      if (/[?&]look=quasicrystal\b/.test(location.search)) {
+        const qs = document.createElement("script"); qs.src = "brain/quasicrystal.js?v=1";
+        qs.onload = function () { try { window.USI_QUASI(glass, THREE, isSmall); } catch (e) { console.warn("Quasicrystal look not applied:", e); } };
+        document.head.appendChild(qs);
+      }
     }
   })();
 
