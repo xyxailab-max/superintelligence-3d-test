@@ -1160,7 +1160,7 @@ function freeSpot(r2, minR, maxR, pad){
   const N = 26, ims = new T.InstancedMesh(sG, frondMat, N), imp = new T.InstancedMesh(pG, podMat, N), d = new T.Object3D();
   const tint = [0.64, 0.74, 0.82].map(l => new T.Color().setHSL(ELH.pods / 360, 0.8, l).convertSRGBToLinear());
   let n = 0;
-  for(let i=0;i<N;i++){ const p = freeSpot(r2, 6, R - 1.5, 0.8); if(!p) continue; const s = 0.8 + r2()*0.6; d.position.set(p[0], terrainRaw(p[0], p[1]), p[1]); d.rotation.set(0, r2()*6, 0); d.scale.setScalar(s); d.updateMatrix(); ims.setMatrixAt(n, d.matrix); imp.setMatrixAt(n, d.matrix); imp.setColorAt(n, new T.Color().setHSL((((ELH.pods + n * GA) % 360) / 360), 0.8, 0.72).convertSRGBToLinear()); n++; }
+  for(let i=0;i<N;i++){ const p = freeSpot(r2, 6, R - 1.5, 0.8); if(!p) continue; const s = 0.8 + r2()*0.6; d.position.set(p[0], terrainRaw(p[0], p[1]), p[1]); d.rotation.set(0, r2()*6, 0); d.scale.setScalar(s); d.updateMatrix(); ims.setMatrixAt(n, d.matrix); ims.setColorAt(n, new T.Color(1, 1, 1)); imp.setMatrixAt(n, d.matrix);   /* stems share the fern material: they need instance colours too */ imp.setColorAt(n, new T.Color().setHSL((((ELH.pods + n * GA) % 360) / 360), 0.8, 0.72).convertSRGBToLinear()); n++; }
   [ims, imp].forEach(im => { im.count = n; im.frustumCulled = false; scene.add(im); });
 })();
 
