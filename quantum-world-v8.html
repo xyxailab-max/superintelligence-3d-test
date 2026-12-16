@@ -1441,7 +1441,7 @@ function hud(){
   else if(!state.done[0]) o = 'Island 1: meet Lumi — walk to the edge facing it and press JUMP';
   else if(!state.done[1]) o = 'Island 2: Crystal Challenge \u2014 watch the lights, then tap the crystals in order';
   else if(!state.done[2]) o = 'Island 3: catch the 3 butterflies (' + (state.bfly || 0) + '/3)';
-  else if(!state.done[3]) o = 'Island 4: find the 3 hidden artifacts (' + artCount() + '/3)';
+  else if(!state.done[3]) o = 'Island 4: solve 3 riddles to find the hidden artifacts (' + artCount() + '/3)';
   else o = 'Islands 5\u20137: challenges arrive in the next update';
   objEl.textContent = o;
   sockets.forEach((s, i) => { s.glow.material.opacity = i < n ? 0.75 : 0.0; s.mesh.material = i < n ? sockOn : M.gold; });
@@ -1616,7 +1616,7 @@ function near(){
   if(Math.hypot(p.x, p.z) < 4.6 && p.y < 1.6) return {kind:'device', label:'Quantum Device'};
   if(onIsland(ISL[1])) return CG.phase === 'idle' ? {kind:'crystal', label: state.done[1] ? 'Crystal Island \u2713' : 'Start Crystal Challenge'} : {kind:null};
   if(onIsland(ISL[2])){ if(state.done[2]) return {kind:'bflydone', label:'Butterfly Island \u2713'}; return bfNear() ? {kind:'bfly', label:'Catch butterfly'} : {kind:null}; }
-  if(onIsland(ISL[3])){ if(state.done[3]) return {kind:'artdone', label:'Island 4 \u2713'}; return artNear() ? {kind:'art', label:'Pick up artifact'} : {kind:null}; }
+  if(onIsland(ISL[3])){ if(state.done[3]) return {kind:'artdone', label:'Island 4 \u2713'}; return artNear() ? {kind:'art', label:'Pick up artifact'} : {kind:'riddle', label:'Hear the riddle'}; }
   for(let i=4;i<7;i++) if(onIsland(ISL[i])) return {kind:'challenge', i, label:'Challenge ' + (i+1)};
   return {kind:null};
 }
@@ -1627,6 +1627,7 @@ function interact(){
   else if(n.kind === 'crystal') crystalInteract();
   else if(n.kind === 'bfly') bfCatch();
   else if(n.kind === 'art') artPick();
+  else if(n.kind === 'riddle') artRiddle();
   else if(n.kind === 'artdone') say('Island 4 · Treasure Hunt', 'The three artifacts are safe with you. Mission 4 completed.', [{t:'Close', f:closeDlg}]);
   else if(n.kind === 'bflydone') say('Butterfly Island', 'The three butterflies dance around you, free again. Mission 3 completed.', [{t:'Close', f:closeDlg}]);
   else if(n.kind === 'device'){
@@ -1841,15 +1842,25 @@ const ARTS = ART_SPOTS.map((sp, k) => {
   const gl = glow(0xffcf7a, 0.75, 0.55); g.add(gl);
   return {g, m, gl, k, fly:null};
 });
-ARTS.forEach(a => a.g.visible = !state.arts[a.k]);
+ARTS.forEach(a => { a.g.visible = false; a.g.scale.setScalar(0.001); });
+// Riddle Hunt: one riddle at a time; its artifact stays hidden until you get close to the right spot
+const ART_RIDDLES = ['I sleep in the shadow of the only tree.',
+  'Find the biggest stone on this island. I hide on its far side.',
+  'Two flower patches grow here. I am in the one farthest from the tree.'];
+const artCur = () => state.arts.indexOf(false);
+function artRiddle(){
+  const k = artCur(); if(k < 0) return;
+  say('Treasure Hunt · Riddle ' + (k + 1) + ' of 3', ART_RIDDLES[k] + '\n\nWalk to that place. The artifact only shows itself when you are very close.', [{t:'I\u2019ll find it!', f:closeDlg}]);
+}
+let artSeen = -1;
 const ART_CLUE = 'Artifacts: “The oldest light sleeps in three shapes.”';
 function artNear(){
   const p = ctrl.pos; let best = null, bd = 1.5;
-  ARTS.forEach(a => { if(state.arts[a.k] || a.fly) return; const d = Math.hypot(a.g.position.x - p.x, a.g.position.z - p.z); if(d < bd){ bd = d; best = a; } });
+  ARTS.forEach(a => { if(state.arts[a.k] || a.fly || a.k !== artCur() || a.rev < 0.9) return; const d = Math.hypot(a.g.position.x - p.x, a.g.position.z - p.z); if(d < bd){ bd = d; best = a; } });
   return best;
 }
 const artCount = () => state.arts.filter(Boolean).length;
-function artObjective(){ objOverride = state.done[3] ? null : 'Island 4 · Artifacts ' + artCount() + '/3 — explore and pick them up'; hud(); }
+function artObjective(){ const k = artCur(); objOverride = state.done[3] || k < 0 ? null : 'Artifacts ' + artCount() + '/3 · Riddle: \u201c' + ART_RIDDLES[k] + '\u201d'; hud(); }
 function artPick(a){
   a = a || artNear(); if(!a || a.fly) return;
   a.fly = {t:0, from:a.g.position.clone()}; tone(660, 0.2); setTimeout(() => tone(990, 0.28), 110);
@@ -1864,7 +1875,7 @@ function artFinish(){
 let artWasOn = false;
 function artUpdate(dt){
   const t = uTime.value, p = ctrl.pos, on = onIsland(AI4);
-  if(on && !artWasOn && !state.done[3]){ artObjective(); toast('Find the 3 hidden artifacts!'); }
+  if(on && !artWasOn && !state.done[3]){ artObjective(); if(!dlgOpen) artRiddle(); }
   if(!on && artWasOn && !state.done[3]){ objOverride = null; hud(); }
   artWasOn = on;
   ARTS.forEach(a => {
@@ -1877,12 +1888,18 @@ function artUpdate(dt){
         a.fly = null; a.g.visible = false; state.arts[a.k] = true; save();
         toast('Artifact ' + artCount() + '/3'); artObjective();
         if(artCount() >= 3 && !state.done[3]) setTimeout(artFinish, 500);
+        else setTimeout(() => { if(onIsland(AI4) && !dlgOpen) artRiddle(); }, 900);
       }
       return;
     }
+    // hidden until the astronaut is close to the right spot for the current riddle
+    const d = Math.hypot(a.g.position.x - p.x, a.g.position.z - p.z), want = on && a.k === artCur() ? smooth(1.9, 1.1, d) : 0;
+    a.rev = damp(a.rev || 0, want, 4, dt);
+    a.g.visible = a.rev > 0.02; a.g.scale.setScalar(Math.max(0.001, a.rev));
+    if(want > 0.5 && artSeen !== a.k){ artSeen = a.k; toast('Something glows nearby!'); tone(520, 0.2); }
     a.m.rotation.y += dt * 1.6; a.g.position.y = AI4.top + 0.3 + Math.sin(t * 2.2 + a.k * 2) * 0.07;
-    a.gl.material.opacity = 0.4 + Math.sin(t * 3 + a.k) * 0.15;
-    if(on && Math.hypot(a.g.position.x - p.x, a.g.position.z - p.z) < 0.75) artPick(a);   // walk into it to pick it up
+    a.gl.material.opacity = (0.4 + Math.sin(t * 3 + a.k) * 0.15) * a.rev;
+    if(a.rev > 0.9 && d < 0.75) artPick(a);   // walk into it to pick it up
   });
 }
 
